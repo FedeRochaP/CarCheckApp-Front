@@ -1,112 +1,174 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useState } from 'react';
+import { ScrollView, StyleSheet, Switch, TextInput, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Collapsible } from '@/components/ui/collapsible';
-import { ExternalLink } from '@/components/external-link';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
+import { Card } from '@/components/card';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Fonts } from '@/constants/theme';
+import { Colors } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useNotifications } from '@/hooks/use-notifications';
+import { useStore } from '@/store';
 
-export default function TabTwoScreen() {
+const PRESETS = [
+  { label: '7 días', value: 7 },
+  { label: '15 días', value: 15 },
+  { label: '1 mes', value: 30 },
+  { label: '3 meses', value: 90 },
+  { label: '6 meses', value: 180 },
+];
+
+export default function SettingsScreen() {
+  const scheme = useColorScheme() ?? 'light';
+  const colors = Colors[scheme];
+  const settings = useStore((s) => s.notificationSettings);
+  const updateNotificationSettings = useStore((s) => s.updateNotificationSettings);
+  const { requestPermissions } = useNotifications();
+
+  const isPreset = PRESETS.some((p) => p.value === settings.intervalDays);
+  const [usePreset, setUsePreset] = useState(isPreset);
+  const [rawDays, setRawDays] = useState(String(settings.intervalDays));
+
+  const handleToggle = async (value: boolean) => {
+    if (value) {
+      const granted = await requestPermissions();
+      if (!granted) return;
+    }
+    updateNotificationSettings({ enabled: value });
+  };
+
+  const handleRawDaysChange = (v: string) => {
+    setRawDays(v);
+    const n = parseInt(v, 10);
+    if (!isNaN(n) && n > 0) updateNotificationSettings({ intervalDays: n });
+  };
+
+  const handlePresetSelect = (value: number) => {
+    updateNotificationSettings({ intervalDays: value });
+    setRawDays(String(value));
+  };
+
+  const handleModeSwitch = (val: boolean) => {
+    setUsePreset(val);
+    if (val) {
+      const closest = PRESETS.reduce((prev, curr) =>
+        Math.abs(curr.value - settings.intervalDays) < Math.abs(prev.value - settings.intervalDays) ? curr : prev,
+      );
+      handlePresetSelect(closest.value);
+    }
+  };
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#D0D0D0', dark: '#353636' }}
-      headerImage={
-        <IconSymbol
-          size={310}
-          color="#808080"
-          name="chevron.left.forwardslash.chevron.right"
-          style={styles.headerImage}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText
-          type="title"
-          style={{
-            fontFamily: Fonts.rounded,
-          }}>
-          Explore
-        </ThemedText>
-      </ThemedView>
-      <ThemedText>This app includes example code to help you get started.</ThemedText>
-      <Collapsible title="File-based routing">
-        <ThemedText>
-          This app has two screens:{' '}
-          <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> and{' '}
-          <ThemedText type="defaultSemiBold">app/(tabs)/explore.tsx</ThemedText>
-        </ThemedText>
-        <ThemedText>
-          The layout file in <ThemedText type="defaultSemiBold">app/(tabs)/_layout.tsx</ThemedText>{' '}
-          sets up the tab navigator.
-        </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/router/introduction">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Android, iOS, and web support">
-        <ThemedText>
-          You can open this project on Android, iOS, and the web. To open the web version, press{' '}
-          <ThemedText type="defaultSemiBold">w</ThemedText> in the terminal running this project.
-        </ThemedText>
-      </Collapsible>
-      <Collapsible title="Images">
-        <ThemedText>
-          For static images, you can use the <ThemedText type="defaultSemiBold">@2x</ThemedText> and{' '}
-          <ThemedText type="defaultSemiBold">@3x</ThemedText> suffixes to provide files for
-          different screen densities
-        </ThemedText>
-        <Image
-          source={require('@/assets/images/react-logo.png')}
-          style={{ width: 100, height: 100, alignSelf: 'center' }}
-        />
-        <ExternalLink href="https://reactnative.dev/docs/images">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Light and dark mode components">
-        <ThemedText>
-          This template has light and dark mode support. The{' '}
-          <ThemedText type="defaultSemiBold">useColorScheme()</ThemedText> hook lets you inspect
-          what the user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
-        </ThemedText>
-        <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-          <ThemedText type="link">Learn more</ThemedText>
-        </ExternalLink>
-      </Collapsible>
-      <Collapsible title="Animations">
-        <ThemedText>
-          This template includes an example of an animated component. The{' '}
-          <ThemedText type="defaultSemiBold">components/HelloWave.tsx</ThemedText> component uses
-          the powerful{' '}
-          <ThemedText type="defaultSemiBold" style={{ fontFamily: Fonts.mono }}>
-            react-native-reanimated
-          </ThemedText>{' '}
-          library to create a waving hand animation.
-        </ThemedText>
-        {Platform.select({
-          ios: (
-            <ThemedText>
-              The <ThemedText type="defaultSemiBold">components/ParallaxScrollView.tsx</ThemedText>{' '}
-              component provides a parallax effect for the header image.
-            </ThemedText>
-          ),
-        })}
-      </Collapsible>
-    </ParallaxScrollView>
+    <SafeAreaView style={[styles.safe, { backgroundColor: colors.background }]}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <ThemedText style={styles.title}>Configuración</ThemedText>
+
+        <ThemedText style={[styles.section, { color: colors.muted }]}>NOTIFICACIONES</ThemedText>
+        <Card style={styles.card}>
+          <View style={styles.row}>
+            <View style={styles.rowInfo}>
+              <ThemedText style={styles.rowLabel}>Recordatorio de kilometraje</ThemedText>
+              <ThemedText style={[styles.rowDesc, { color: colors.muted }]}>
+                Recibí un recordatorio periódico para ingresar el km actual
+              </ThemedText>
+            </View>
+            <Switch
+              value={settings.enabled}
+              onValueChange={handleToggle}
+              trackColor={{ false: colors.border, true: colors.tint }}
+            />
+          </View>
+
+          {settings.enabled && (
+            <View style={[styles.separator, { borderTopColor: colors.border }]}>
+              {/* Mode toggle */}
+              <View style={[styles.modeRow, { marginTop: 14 }]}>
+                <ThemedText style={[styles.modeLabel, { color: colors.muted }]}>Usar opciones predefinidas</ThemedText>
+                <Switch
+                  value={usePreset}
+                  onValueChange={handleModeSwitch}
+                  trackColor={{ false: colors.border, true: colors.tint }}
+                  style={styles.modeSwitch}
+                />
+              </View>
+
+              {usePreset ? (
+                <View style={styles.presets}>
+                  {PRESETS.map((p) => {
+                    const selected = settings.intervalDays === p.value;
+                    return (
+                      <TouchableOpacity
+                        key={p.value}
+                        onPress={() => handlePresetSelect(p.value)}
+                        style={[
+                          styles.presetChip,
+                          {
+                            backgroundColor: selected ? colors.tint : colors.background,
+                            borderColor: selected ? colors.tint : colors.border,
+                          },
+                        ]}
+                      >
+                        <ThemedText style={[styles.presetLabel, { color: selected ? '#fff' : colors.text }]}>
+                          {p.label}
+                        </ThemedText>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              ) : (
+                <View style={styles.manualRow}>
+                  <TextInput
+                    style={[styles.manualInput, { backgroundColor: colors.background, color: colors.text, borderColor: colors.border }]}
+                    value={rawDays}
+                    onChangeText={handleRawDaysChange}
+                    keyboardType="number-pad"
+                    selectTextOnFocus
+                  />
+                  <ThemedText style={[styles.manualSuffix, { color: colors.muted }]}>días</ThemedText>
+                </View>
+              )}
+            </View>
+          )}
+        </Card>
+
+        <ThemedText style={[styles.section, { color: colors.muted }]}>ACERCA DE</ThemedText>
+        <Card style={styles.card}>
+          <View style={styles.row}>
+            <ThemedText style={styles.rowLabel}>Service Control</ThemedText>
+            <ThemedText style={{ color: colors.muted }}>v1.0.0</ThemedText>
+          </View>
+        </Card>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  headerImage: {
-    color: '#808080',
-    bottom: -90,
-    left: -35,
-    position: 'absolute',
+  safe: { flex: 1 },
+  content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 110 },
+  title: { fontSize: 28, fontWeight: '800', paddingTop: 8, marginBottom: 24 },
+  section: { fontSize: 12, fontWeight: '700', letterSpacing: 0.8, marginBottom: 8, marginTop: 16 },
+  card: { marginBottom: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  rowInfo: { flex: 1 },
+  rowLabel: { fontSize: 15, fontWeight: '500' },
+  rowDesc: { fontSize: 12, marginTop: 2, lineHeight: 16 },
+  separator: { borderTopWidth: StyleSheet.hairlineWidth },
+  modeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  modeLabel: { fontSize: 13 },
+  modeSwitch: { transform: [{ scaleX: 0.85 }, { scaleY: 0.85 }] },
+  presets: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
+  presetChip: { borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 7 },
+  presetLabel: { fontSize: 13, fontWeight: '500' },
+  manualRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
+  manualInput: {
+    width: 80,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 20,
+    fontWeight: '700',
+    textAlign: 'center',
   },
-  titleContainer: {
-    flexDirection: 'row',
-    gap: 8,
-  },
+  manualSuffix: { fontSize: 15 },
 });
